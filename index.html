@@ -1919,6 +1919,107 @@
         card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
       });
     });
+
+    // ===== PORTFOLIO VISITOR TRACKER =====
+    (function() {
+      // Skip tracking on localhost / dev environment
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') return;
+
+      const EMAILJS_PUBLIC_KEY  = 'GclRwvzknFVgC2Od7';
+      const EMAILJS_SERVICE_ID  = 'service_rnqaen5';
+      const EMAILJS_TEMPLATE_ID = 'template_94h26jm';
+
+      // Detect referrer source
+      function getReferrer() {
+        const ref = document.referrer;
+        if (!ref) return 'Direct / Unknown';
+        if (ref.includes('linkedin.com'))  return '🔵 LinkedIn';
+        if (ref.includes('github.com'))    return '⚫ GitHub';
+        if (ref.includes('google.com'))    return '🔴 Google Search';
+        if (ref.includes('naukri.com'))    return '🟠 Naukri';
+        if (ref.includes('indeed.com'))    return '🟢 Indeed';
+        if (ref.includes('unstop.com'))    return '🟣 Unstop';
+        if (ref.includes('internshala'))   return '🔷 Internshala';
+        return '🌐 ' + ref.split('/')[2];
+      }
+
+      // Detect campaign tag from URL (?ref=google or ?campaign=amazon)
+      function getCampaign() {
+        const p = new URLSearchParams(window.location.search);
+        return p.get('ref') || p.get('campaign') || p.get('src') || 'Direct';
+      }
+
+      // Parse browser + OS + device type from User-Agent
+      function getDeviceInfo() {
+        const ua = navigator.userAgent;
+        let os = 'Unknown OS', device = 'Desktop', browser = 'Unknown Browser';
+
+        if (/Windows NT 10|Windows NT 11/.test(ua)) os = 'Windows 10/11';
+        else if (/Windows/.test(ua))  os = 'Windows (older)';
+        else if (/Mac OS X/.test(ua)) os = 'macOS';
+        else if (/Android/.test(ua))  { os = 'Android'; device = 'Mobile'; }
+        else if (/iPad/.test(ua))     { os = 'iOS';     device = 'Tablet'; }
+        else if (/iPhone/.test(ua))   { os = 'iOS';     device = 'iPhone'; }
+        else if (/Linux/.test(ua))    os = 'Linux';
+
+        if (/Edg\//.test(ua))        browser = 'Microsoft Edge';
+        else if (/Chrome\//.test(ua)) browser = 'Google Chrome';
+        else if (/Firefox\//.test(ua))browser = 'Mozilla Firefox';
+        else if (/Safari\//.test(ua)) browser = 'Safari';
+        else if (/OPR\//.test(ua))    browser = 'Opera';
+
+        return { os, device, browser };
+      }
+
+      // Format current timestamp in IST
+      function getTimestamp() {
+        return new Date().toLocaleString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          weekday: 'short', year: 'numeric',
+          month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        }) + ' IST';
+      }
+
+      // Load EmailJS SDK dynamically (non-blocking)
+      function loadEmailJS(cb) {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js';
+        s.onload = cb;
+        document.head.appendChild(s);
+      }
+
+      // Send the alert email
+      function sendAlert(ipData) {
+        const d = getDeviceInfo();
+        emailjs.init(EMAILJS_PUBLIC_KEY);
+        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          visitor_location : (ipData.city || 'Unknown') + ', ' + (ipData.regionName || '') + ', ' + (ipData.country || 'Unknown'),
+          visitor_isp      : ipData.isp || ipData.org || 'Unknown',
+          visitor_device   : d.device + ' · ' + d.os,
+          visitor_browser  : d.browser,
+          visitor_referrer : getReferrer(),
+          visit_time       : getTimestamp(),
+          campaign         : getCampaign()
+        }).catch(function() {}); // Silent fail — never affects portfolio UX
+      }
+
+      // Wait 3 seconds after page load, then fire
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          fetch('https://ip-api.com/json/?fields=status,country,regionName,city,isp,org')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              loadEmailJS(function() { sendAlert(data); });
+            })
+            .catch(function() {
+              loadEmailJS(function() {
+                sendAlert({ city: 'Unknown', regionName: '', country: 'Unknown', isp: 'Unknown', org: '' });
+              });
+            });
+        }, 3000);
+      });
+    })();
   </script>
 </body>
 </html>
